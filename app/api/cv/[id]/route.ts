@@ -5,13 +5,9 @@ import { createClient } from "@supabase/supabase-js";
 import {
   createClient as createSupabaseServerClient,
 } from "@/lib/supabase/server";
+
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
 
 export async function GET(
   request: Request,
@@ -22,31 +18,45 @@ export async function GET(
   }
 ) {
   try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseServiceKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !supabaseServiceKey) {
+      console.error("Missing Supabase environment variables");
+
+      return NextResponse.json(
+        { error: "Server configuration error" },
+        { status: 500 }
+      );
+    }
+
+    const supabase = createClient(
+      supabaseUrl,
+      supabaseServiceKey
+    );
+
     const supabaseServer =
-  await createSupabaseServerClient();
+      await createSupabaseServerClient();
 
-const {
-  data: { user },
-  error: authError,
-} = await supabaseServer.auth.getUser();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabaseServer.auth.getUser();
 
-if (authError || !user) {
-  return NextResponse.json(
-    { error: "Unauthorized" },
-    { status: 401 }
-  );
-}
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
     const cvFileId = context.params.id;
 
     if (!cvFileId) {
       return NextResponse.json(
         { error: "Missing CV file ID" },
-        {
-          status: 400,
-          headers: {
-            "Cache-Control": "no-store, no-cache, must-revalidate",
-          },
-        }
+        { status: 400 }
       );
     }
 
@@ -61,57 +71,46 @@ if (authError || !user) {
         .single();
 
     if (cvError || !cvFile) {
-      console.error(
-        "CV file lookup failed:",
-        cvError
-      );
+      console.error("CV file lookup failed:", cvError);
 
       return NextResponse.json(
         { error: "CV file not found" },
-        {
-          status: 404,
-          headers: {
-            "Cache-Control": "no-store, no-cache, must-revalidate",
-          },
-        }
+        { status: 404 }
       );
     }
+
     const { data: membership, error: membershipError } =
-  await supabase
-    .from("organization_members")
-    .select("user_id")
-    .eq("user_id", user.id)
-    .eq("organization_id", cvFile.organization_id)
-    .is("deleted_at", null)
-    .maybeSingle();
+      await supabase
+        .from("organization_members")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .eq("organization_id", cvFile.organization_id)
+        .is("deleted_at", null)
+        .maybeSingle();
 
-if (membershipError) {
-  console.error(
-    "CV membership verification failed:",
-    membershipError.message
-  );
+    if (membershipError) {
+      console.error(
+        "CV membership verification failed:",
+        membershipError.message
+      );
 
-  return NextResponse.json(
-    { error: "Unable to verify access" },
-    { status: 500 }
-  );
-}
+      return NextResponse.json(
+        { error: "Unable to verify access" },
+        { status: 500 }
+      );
+    }
 
-if (!membership) {
-  return NextResponse.json(
-    { error: "You do not have permission to view this CV" },
-    { status: 403 }
-  );
-}
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not have permission to view this CV" },
+        { status: 403 }
+      );
+    }
+
     if (!cvFile.storage_path) {
       return NextResponse.json(
         { error: "CV storage path is missing" },
-        {
-          status: 404,
-          headers: {
-            "Cache-Control": "no-store, no-cache, must-revalidate",
-          },
-        }
+        { status: 404 }
       );
     }
 
@@ -123,10 +122,7 @@ if (!membership) {
           60 * 10
         );
 
-    if (
-      signedError ||
-      !signedUrl?.signedUrl
-    ) {
+    if (signedError || !signedUrl?.signedUrl) {
       console.error(
         "Signed URL creation failed:",
         signedError
@@ -134,12 +130,7 @@ if (!membership) {
 
       return NextResponse.json(
         { error: "Could not create CV URL" },
-        {
-          status: 500,
-          headers: {
-            "Cache-Control": "no-store, no-cache, must-revalidate",
-          },
-        }
+        { status: 500 }
       );
     }
 
@@ -156,15 +147,10 @@ if (!membership) {
       }
     );
   } catch (error) {
-    console.error(
-      "CV route error:",
-      error
-    );
+    console.error("CV route error:", error);
 
     return NextResponse.json(
-      {
-        error: "Internal server error",
-      },
+      { error: "Internal server error" },
       {
         status: 500,
         headers: {
@@ -175,3 +161,4 @@ if (!membership) {
     );
   }
 }
+
