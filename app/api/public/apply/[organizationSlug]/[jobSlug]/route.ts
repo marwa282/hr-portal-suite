@@ -23,6 +23,8 @@ const N8N_API_KEY =
 
 const MAX_CV_SIZE = 10 * 1024 * 1024;
 const ALLOWED_MIME = "application/pdf";
+const TURNSTILE_SECRET_KEY =
+  process.env.TURNSTILE_SECRET_KEY || "";
 
 function errorResponse(
   message: string,
@@ -138,6 +140,51 @@ export async function POST(
 
   const cv =
     formData.get("cv");
+
+
+
+  // Verify Cloudflare Turnstile
+if (!TURNSTILE_SECRET_KEY) {
+  console.error("Turnstile secret key is missing.");
+  return errorResponse(
+    "Application security is temporarily unavailable.",
+    500
+  );
+}
+
+const turnstileToken = String(
+  formData.get("turnstileToken") ?? ""
+).trim();
+
+if (!turnstileToken) {
+  return errorResponse(
+    "Please complete the security verification."
+  );
+}
+
+const turnstileResponse = await fetch(
+  "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({
+      secret: TURNSTILE_SECRET_KEY,
+      response: turnstileToken,
+    }),
+  }
+);
+
+const turnstileResult = await turnstileResponse.json();
+
+if (!turnstileResponse.ok || !turnstileResult.success) {
+  console.error("Turnstile verification failed:", turnstileResult);
+
+  return errorResponse(
+    "Security verification failed. Please try again."
+  );
+}
 
   /*
    * =========================================================
