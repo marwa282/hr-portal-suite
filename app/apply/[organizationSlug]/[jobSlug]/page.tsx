@@ -4,6 +4,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Building2, FileText, Loader2, Mail, Phone, UploadCloud } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { Turnstile } from "@marsidev/react-turnstile";
 
 type PublicJob = {
   organization_id: string;
@@ -37,6 +38,7 @@ export default function PublicApplicationPage({
   const [cvFile, setCvFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
   
 useEffect(() => {
@@ -132,6 +134,9 @@ useEffect(() => {
     if (cvFile.size > 10 * 1024 * 1024) {
       return "Your CV must be 10 MB or smaller.";
     }
+    if (!turnstileToken) {
+      return "Please complete the security verification.";
+    }
 
     return null;
   }
@@ -151,6 +156,10 @@ useEffect(() => {
       setLoadError(validationError);
       return;
     }
+    if (!turnstileToken) {
+      setLoadError("Please complete the security verification.");
+      return;
+    }
 
     setSubmitting(true);
 
@@ -161,6 +170,7 @@ useEffect(() => {
       formData.append("email", email.trim().toLowerCase());
       formData.append("phone", phone.trim());
       formData.append("cv", cvFile as File);
+      formData.append("turnstileToken", turnstileToken);
 
       const response = await fetch(
         `/api/public/apply/${encodeURIComponent(
@@ -391,6 +401,15 @@ useEffect(() => {
                     />
                   </label>
                 </div>
+
+                <div className="flex justify-center">
+  <Turnstile
+    siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+    onSuccess={(token) => setTurnstileToken(token)}
+    onExpire={() => setTurnstileToken(null)}
+    onError={() => setTurnstileToken(null)}
+  />
+</div>
                 <button
                   type="submit"
                   disabled={submitting}
