@@ -23,6 +23,7 @@ export async function middleware(req: NextRequest) {
     PUBLIC_PATHS.includes(pathname) ||
     pathname.startsWith("/invite/") ||
     pathname.startsWith("/apply/") ||
+    pathname.startsWith("/api/public/apply/") ||
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico" ||
     pathname === "/api/integrations/email/sync"
