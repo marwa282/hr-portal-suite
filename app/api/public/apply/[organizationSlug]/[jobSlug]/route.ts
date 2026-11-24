@@ -275,6 +275,79 @@ const pdfSignature = Array.from(firstBytes)
       }
     );
 
+
+
+  
+  /*
+   * =========================================================
+   * 5.1 RATE LIMITING
+   * =========================================================
+   */
+
+  const clientIp =
+    request.headers.get("x-forwarded-for")
+      ?.split(",")[0]
+      ?.trim() ||
+    request.headers.get("x-real-ip")?.trim();
+
+  if (!clientIp) {
+    console.error("Unable to identify request IP.");
+
+    return errorResponse(
+      "Application service is temporarily unavailable.",
+      503
+    );
+  }
+
+  // Hash the IP instead of storing the raw address.
+  const ipHash = await sha256Hex(
+    new TextEncoder().encode(clientIp).buffer as ArrayBuffer
+  );
+
+  const {
+    data: rateLimitData,
+    error: rateLimitError,
+  } = await supabaseAdmin.rpc("check_rate_limit", {
+    p_key: `public_application:${ipHash}`,
+    p_max_requests: 5,
+    p_window_seconds: 600,
+  });
+
+  if (rateLimitError) {
+    console.error("Rate limit check failed:", rateLimitError);
+
+    return errorResponse(
+      "Application service is temporarily unavailable.",
+      503
+    );
+  }
+
+  const rateLimit = Array.isArray(rateLimitData)
+    ? rateLimitData[0]
+    : rateLimitData;
+
+  if (!rateLimit?.allowed) {
+    const retryAfter = Math.max(
+      1,
+      Number(rateLimit?.retry_after_seconds) || 600
+    );
+
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Too many application attempts. Please try again later.",
+        retryAfter,
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(retryAfter),
+        },
+      }
+    );
+  }
+
+
   /*
    * =========================================================
    * 6. TRACK CREATED RESOURCES
