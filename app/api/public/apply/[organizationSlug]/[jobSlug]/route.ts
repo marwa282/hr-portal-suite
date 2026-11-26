@@ -143,48 +143,57 @@ export async function POST(
 
 
 
-  // Verify Cloudflare Turnstile
-if (!TURNSTILE_SECRET_KEY) {
-  console.error("Turnstile secret key is missing.");
-  return errorResponse(
-    "Application security is temporarily unavailable.",
-    500
-  );
-}
+  // Verify Cloudflare Turnstile only in Vercel Production
+  const isProduction = process.env.VERCEL_ENV === "production";
 
-const turnstileToken = String(
-  formData.get("turnstileToken") ?? ""
-).trim();
+  if (isProduction) {
+    if (!TURNSTILE_SECRET_KEY) {
+      console.error("Turnstile secret key is missing.");
 
-if (!turnstileToken) {
-  return errorResponse(
-    "Please complete the security verification."
-  );
-}
+      return errorResponse(
+        "Application security is temporarily unavailable.",
+        500
+      );
+    }
 
-const turnstileResponse = await fetch(
-  "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-  {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({
-      secret: TURNSTILE_SECRET_KEY,
-      response: turnstileToken,
-    }),
+    const turnstileToken = String(
+      formData.get("turnstileToken") ?? ""
+    ).trim();
+
+    if (!turnstileToken) {
+      return errorResponse(
+        "Please complete the security verification."
+      );
+    }
+
+    const turnstileResponse = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          secret: TURNSTILE_SECRET_KEY,
+          response: turnstileToken,
+        }),
+      }
+    );
+
+    const turnstileResult = await turnstileResponse.json();
+
+    if (!turnstileResponse.ok || !turnstileResult.success) {
+      console.error(
+        "Turnstile verification failed:",
+        turnstileResult
+      );
+
+      return errorResponse(
+        "Security verification failed. Please try again."
+      );
+    }
   }
-);
 
-const turnstileResult = await turnstileResponse.json();
-
-if (!turnstileResponse.ok || !turnstileResult.success) {
-  console.error("Turnstile verification failed:", turnstileResult);
-
-  return errorResponse(
-    "Security verification failed. Please try again."
-  );
-}
 
   /*
    * =========================================================

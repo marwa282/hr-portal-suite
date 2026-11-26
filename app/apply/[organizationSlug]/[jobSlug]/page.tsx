@@ -28,6 +28,10 @@ export default function PublicApplicationPage({
 }) {
   const supabase = useMemo(() => createClient(), []);
 
+  // Enable Cloudflare Turnstile only in environments configured to require it.
+  const isTurnstileEnabled =
+    process.env.NEXT_PUBLIC_TURNSTILE_ENABLED === "true";
+
   const [job, setJob] = useState<PublicJob | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -134,7 +138,7 @@ useEffect(() => {
     if (cvFile.size > 10 * 1024 * 1024) {
       return "Your CV must be 10 MB or smaller.";
     }
-    if (!turnstileToken) {
+    if (isTurnstileEnabled && !turnstileToken) {
       return "Please complete the security verification.";
     }
 
@@ -156,7 +160,7 @@ useEffect(() => {
       setLoadError(validationError);
       return;
     }
-    if (!turnstileToken) {
+    if (isTurnstileEnabled && !turnstileToken) {
       setLoadError("Please complete the security verification.");
       return;
     }
@@ -170,7 +174,9 @@ useEffect(() => {
       formData.append("email", email.trim().toLowerCase());
       formData.append("phone", phone.trim());
       formData.append("cv", cvFile as File);
-      formData.append("turnstileToken", turnstileToken);
+      if (isTurnstileEnabled && turnstileToken) {
+        formData.append("turnstileToken", turnstileToken);
+      }
 
       const response = await fetch(
         `/api/public/apply/${encodeURIComponent(
@@ -402,14 +408,16 @@ useEffect(() => {
                   </label>
                 </div>
 
-                <div className="flex justify-center">
-  <Turnstile
-    siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-    onSuccess={(token) => setTurnstileToken(token)}
-    onExpire={() => setTurnstileToken(null)}
-    onError={() => setTurnstileToken(null)}
-  />
-</div>
+                {isTurnstileEnabled && (
+                  <div className="flex justify-center">
+                    <Turnstile
+                      siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+                      onSuccess={(token) => setTurnstileToken(token)}
+                      onExpire={() => setTurnstileToken(null)}
+                      onError={() => setTurnstileToken(null)}
+                    />
+                  </div>
+                )}
                 <button
                   type="submit"
                   disabled={submitting}
@@ -439,3 +447,4 @@ useEffect(() => {
     </main>
   );
 }
+
