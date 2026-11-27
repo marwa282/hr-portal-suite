@@ -9,13 +9,11 @@ import {
   Crown,
   X,
   Trash2,
-  CheckCircle2,
   RotateCw,
+  Search,
 } from "lucide-react";
 
-import StatCard from "@/components/StatCard";
 import { useToast } from "@/lib/toast-context";
-import { createClient } from "@/lib/supabase/client";
 
 import { removeTeamMember } from "@/lib/api";
 
@@ -144,7 +142,6 @@ function getInitials(name: string, email: string) {
 export default function TeamPage() {
   const { show } = useToast();
 
-  const supabase = createClient();
 
   /* =========================================================
      STATE
@@ -156,6 +153,7 @@ export default function TeamPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [showInvite, setShowInvite] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [memberFullName, setMemberFullName] = useState("");
   const [memberEmail, setMemberEmail] = useState("");
@@ -402,20 +400,8 @@ export default function TeamPage() {
   }
 
   /* =========================================================
-     STATS
+     PERMISSIONS
   ========================================================= */
-
-  const activeMembers =
-    members.length;
-
-  const administrators =
-    members.filter(
-      (member) =>
-        member.role === "OWNER" ||
-        member.role === "ADMIN"
-    ).length;
-
-  const totalPeople = activeMembers;
 
   // Team management permissions. The API must enforce these rules too.
   const canCreateMembers =
@@ -461,59 +447,48 @@ export default function TeamPage() {
     return false;
   }
 
+
+  /* =========================================================
+     FILTERED MEMBERS
+  ========================================================= */
+
+  const filteredMembers = members.filter((member) => {
+    const query = searchQuery.trim().toLowerCase();
+
+    if (!query) return true;
+
+    return (
+      member.name.toLowerCase().includes(query) ||
+      member.email.toLowerCase().includes(query) ||
+      member.role.toLowerCase().includes(query)
+    );
+  });
+
   /* =========================================================
      RENDER
   ========================================================= */
 
   return (
-    <div className="page-container max-w-[1100px]">
-
-      {/* =====================================================
-          HEADER
-      ===================================================== */}
-
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between mb-8">
-
-        <div className="flex items-center gap-3">
-
-          <div className="w-10 h-10 rounded-[10px] icon-gradient flex items-center justify-center shadow-soft">
-
-            <Users
-              className="w-5 h-5 text-white"
-              strokeWidth={2.25}
-            />
-
-          </div>
-
-          <div>
-
-            <h1 className="font-display text-[24px] font-bold text-ink leading-tight">
-              Team Management
-            </h1>
-
-            <p className="text-[13.5px] text-inkSoft mt-0.5">
-              Create team accounts and manage access to your recruitment workspace.
-            </p>
-
-          </div>
-
+    <div className="page-container mx-auto w-full max-w-[1200px]">
+      {/* Page header */}
+      <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-[24px] font-bold leading-tight text-ink">
+            Team Management
+          </h1>
+          <p className="mt-1 text-[13px] text-inkSoft">
+            Manage the people who have access to your recruitment workspace.
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
-
           <button
             type="button"
             onClick={loadTeam}
             disabled={loading}
             className="btn-secondary"
           >
-            <RotateCw
-              className={`w-4 h-4 ${
-                loading
-                  ? "animate-spin"
-                  : ""
-              }`}
-            />
+            <RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
 
@@ -523,318 +498,193 @@ export default function TeamPage() {
               onClick={() => setShowInvite(true)}
               className="btn-gradient"
             >
-              <UserPlus className="w-4 h-4" />
+              <UserPlus className="h-4 w-4" />
               Create Member
             </button>
           )}
-
         </div>
-
       </div>
 
-      {/* =====================================================
-          ERROR
-      ===================================================== */}
-
+      {/* Error message */}
       {error && (
-        <div className="mb-6 flex items-center justify-between gap-3 rounded-card border border-rejected/20 bg-rejectedBg px-4 py-3">
-
-          <div className="flex items-center gap-2">
-
-            <span className="text-[13px] text-rejected">
-              {error}
-            </span>
-
-          </div>
-
+        <div className="mb-5 flex items-center justify-between gap-3 rounded-card border border-rejected/20 bg-rejectedBg px-4 py-3">
+          <p className="text-[13px] text-rejected">{error}</p>
           <button
             type="button"
             onClick={loadTeam}
-            className="text-[12px] font-semibold text-rejected hover:underline"
+            className="shrink-0 text-[12px] font-semibold text-rejected hover:underline"
           >
             Retry
           </button>
-
         </div>
       )}
 
-      {/* =====================================================
-          STATS
-      ===================================================== */}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-
-        <StatCard
-          label="Total People"
-          value={totalPeople}
-          icon={Users}
-        />
-
-        <StatCard
-          label="Active Members"
-          value={activeMembers}
-          icon={CheckCircle2}
-          tone="shortlisted"
-        />
-
-        <StatCard
-          label="Administrators"
-          value={administrators}
-          icon={Shield}
-        />
-
-      </div>
-
-      {/* =====================================================
-          TEAM MEMBERS
-      ===================================================== */}
-
-      <div className="table-wrap">
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-5 border-b border-line">
-
+      {/* Members table */}
+      <section className="table-wrap overflow-hidden">
+        <div className="flex flex-col gap-4 border-b border-line px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
-
-            <h2 className="text-[15px] font-bold text-ink">
-              Team Members
-            </h2>
-
-            <p className="text-[12.5px] text-inkSoft mt-1">
-              Manage who has access to your HR automation workspace.
+            <h2 className="text-[15px] font-bold text-ink">Team Members</h2>
+            <p className="mt-1 text-[12.5px] text-inkSoft">
+              {members.length} {members.length === 1 ? "member" : "members"} in your workspace
             </p>
-
           </div>
 
-          <span className="inline-flex items-center gap-2 text-[12px] font-semibold text-inkSoft">
-
-            <Users className="w-4 h-4 text-brand" />
-
-            {activeMembers}{" "}
-            {activeMembers === 1
-              ? "member"
-              : "members"}
-
-          </span>
-
+          <div className="relative w-full sm:max-w-[300px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-inkFaint" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search name, email, or role..."
+              aria-label="Search team members"
+              className="input-field w-full pl-9"
+            />
+          </div>
         </div>
 
         {loading ? (
-
-          <div className="p-8 space-y-4">
-
-            <div className="skeleton h-14 rounded-control" />
-            <div className="skeleton h-14 rounded-control" />
-
+          <div className="space-y-3 p-5 sm:p-6">
+            <div className="skeleton h-12 rounded-control" />
+            <div className="skeleton h-12 rounded-control" />
+            <div className="skeleton h-12 rounded-control" />
           </div>
-
         ) : members.length === 0 ? (
-
-          <div className="empty-state">
-
-            <div className="empty-state-icon">
-              <Users className="w-6 h-6" />
+          <div className="px-6 py-14 text-center">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-paper text-inkSoft">
+              <Users className="h-5 w-5" />
             </div>
-
-            <p className="text-ink text-[14px] font-semibold">
-              No team members found
+            <p className="text-[14px] font-semibold text-ink">
+              No team members yet
             </p>
-
-            <p className="text-inkFaint text-[12.5px] mt-1 mb-5 max-w-[360px]">
+            <p className="mx-auto mt-1 max-w-[340px] text-[12.5px] text-inkFaint">
               Create a team account to collaborate in your workspace.
             </p>
-
             {canCreateMembers && (
               <button
                 type="button"
                 onClick={() => setShowInvite(true)}
-                className="btn-gradient"
+                className="btn-gradient mt-4"
               >
-                <UserPlus className="w-4 h-4" />
-                Create Your First Member
+                <UserPlus className="h-4 w-4" />
+                Create First Member
               </button>
             )}
-
           </div>
-
-        ) : (
-
-          <div className="divide-y divide-line">
-
-            {members.map((member) => {
-
-              const roleStyle =
-                ROLE_STYLES[member.role];
-
-              const RoleIcon =
-                roleStyle.icon;
-
-              const initials =
-                getInitials(
-                  member.name,
-                  member.email
-                );
-
-              return (
-
-                <div
-                  key={member.id}
-                  className="flex items-center justify-between gap-4 px-6 py-5 hover:bg-paper transition-colors"
-                >
-
-                  {/* Member */}
-
-                  <div className="flex items-center gap-4 min-w-0">
-
-                    <div className="w-10 h-10 rounded-full icon-gradient flex items-center justify-center text-[12px] font-bold text-white shrink-0">
-                      {initials}
-                    </div>
-
-                    <div className="min-w-0">
-
-                      <div className="flex items-center gap-2">
-
-                        <p className="text-[13.5px] font-semibold text-ink truncate">
-                          {member.name}
-                        </p>
-
-                        {member.userId === currentUserId && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-shortlistedBg text-shortlisted">
-                            Active
-                          </span>
-                        )}
-
-                      </div>
-
-                      <p className="text-[12px] text-inkFaint truncate mt-0.5">
-                        {member.email}
-                      </p>
-
-                    </div>
-
-                  </div>
-
-                  {/* Role */}
-
-                  <div className="hidden sm:flex items-center gap-2">
-
-                    <div
-                      className={`w-8 h-8 rounded-[9px] flex items-center justify-center ${roleStyle.bgClass}`}
-                    >
-
-                      <RoleIcon
-                        className={`w-4 h-4 ${roleStyle.iconClass}`}
-                        strokeWidth={2.25}
-                      />
-
-                    </div>
-
-                    <div className="min-w-[135px]">
-
-                      <p
-                        className={`text-[12.5px] font-semibold ${roleStyle.textClass}`}
-                      >
-                        {member.role}
-                      </p>
-
-                      <p className="text-[10.5px] text-inkFaint">
-                        {roleStyle.description}
-                      </p>
-
-                    </div>
-
-                  </div>
-
-                  {/* Actions */}
-
-                  <div className="flex items-center gap-2">
-
-                    {canDeleteMember(member) && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveMember(member.id)}
-                        disabled={sending}
-                        aria-label={`Remove ${member.name || "team member"}`}
-                        title="Remove member"
-                        className="w-8 h-8 rounded-[8px] flex items-center justify-center text-inkFaint hover:text-rejected hover:bg-rejectedBg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-
-                  </div>
-
-                </div>
-
-              );
-            })}
-
-          </div>
-
-        )}
-
-      </div>
-
-      {/* =====================================================
-          ROLES INFO
-      ===================================================== */}
-
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-
-        {(Object.keys(
-          ROLE_STYLES
-        ) as Role[]).map((role) => {
-
-          const style =
-            ROLE_STYLES[role];
-
-          const Icon =
-            style.icon;
-
-          return (
-
-            <div
-              key={role}
-              className="card-soft p-4"
+        ) : filteredMembers.length === 0 ? (
+          <div className="px-6 py-12 text-center">
+            <p className="text-[13px] font-medium text-ink">
+              No members match “{searchQuery}”
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="mt-2 text-[12px] font-semibold text-brand hover:underline"
             >
+              Clear search
+            </button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-line bg-paper/60">
+                  <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-inkFaint">
+                    Member
+                  </th>
+                  <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-inkFaint">
+                    Role
+                  </th>
+                  <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-inkFaint">
+                    Status
+                  </th>
+                  <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-inkFaint">
+                    Added
+                  </th>
+                  <th className="px-6 py-3 text-right text-[10px] font-bold uppercase tracking-[0.08em] text-inkFaint">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {filteredMembers.map((member) => {
+                  const roleStyle = ROLE_STYLES[member.role];
+                  const RoleIcon = roleStyle.icon;
+                  const initials = getInitials(member.name, member.email);
+                  const isCurrentUser = member.userId === currentUserId;
 
-              <div className="flex items-center gap-3">
+                  return (
+                    <tr
+                      key={member.id}
+                      className="transition-colors hover:bg-paper/50"
+                    >
+                      <td className="px-6 py-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[11px] font-bold text-brand">
+                            {initials}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-[13px] font-semibold text-ink">
+                              {member.name}
+                              {isCurrentUser && (
+                                <span className="ml-2 text-[10px] font-medium text-inkFaint">
+                                  (You)
+                                </span>
+                              )}
+                            </p>
+                            <p className="mt-0.5 truncate text-[12px] text-inkFaint">
+                              {member.email}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
 
-                <div
-                  className={`w-9 h-9 rounded-[10px] flex items-center justify-center ${style.bgClass}`}
-                >
+                      <td className="px-5 py-4">
+                        <span className={`inline-flex items-center gap-2 text-[12px] font-semibold ${roleStyle.textClass}`}>
+                          <RoleIcon className="h-4 w-4" strokeWidth={2} />
+                          {member.role}
+                        </span>
+                        <p className="mt-0.5 pl-6 text-[10.5px] text-inkFaint">
+                          {roleStyle.description}
+                        </p>
+                      </td>
 
-                  <Icon
-                    className={`w-4 h-4 ${style.iconClass}`}
-                    strokeWidth={2.25}
-                  />
+                      <td className="px-5 py-4">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-shortlistedBg px-2.5 py-1 text-[10.5px] font-semibold text-shortlisted">
+                          <span className="h-1.5 w-1.5 rounded-full bg-shortlisted" />
+                          {member.status}
+                        </span>
+                      </td>
 
-                </div>
+                      <td className="px-5 py-4 text-[12px] text-inkSoft">
+                        {formatDate(member.createdAt)}
+                      </td>
 
-                <div>
+                      <td className="px-6 py-4 text-right">
+                        {canDeleteMember(member) ? (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMember(member.id)}
+                            disabled={sending}
+                            aria-label={`Remove ${member.name || "team member"}`}
+                            title="Remove member"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-control text-inkFaint transition-colors hover:bg-rejectedBg hover:text-rejected disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-inkFaint">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
-                  <p className="text-[13px] font-semibold text-ink">
-                    {role}
-                  </p>
-
-                  <p className="text-[11.5px] text-inkFaint">
-                    {style.description}
-                  </p>
-
-                </div>
-
-              </div>
-
-            </div>
-
-          );
-        })}
-
-      </div>
-
-      {/* =====================================================
-          CREATE MEMBER MODAL
-      ===================================================== */}
-
+      {/* Create member modal - existing behavior */}
       {showInvite && canCreateMembers && (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center p-4"
@@ -842,29 +692,24 @@ export default function TeamPage() {
           onClick={() => !sending && setShowInvite(false)}
         >
           <div
-            className="w-full max-w-[480px] card-soft shadow-softHover animate-fadeIn overflow-hidden"
+            className="card-soft animate-fadeIn w-full max-w-[480px] overflow-hidden shadow-softHover"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-6 py-5 border-b border-line">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-[10px] icon-gradient flex items-center justify-center">
-                  <UserPlus className="w-4 h-4 text-white" />
-                </div>
-                <div>
-                  <h2 className="text-[15px] font-bold text-ink">Create Team Account</h2>
-                  <p className="text-[11.5px] text-inkFaint mt-0.5">
-                    The member can sign in immediately with these credentials.
-                  </p>
-                </div>
+            <div className="flex items-center justify-between border-b border-line px-6 py-5">
+              <div>
+                <h2 className="text-[15px] font-bold text-ink">Create Team Account</h2>
+                <p className="mt-0.5 text-[11.5px] text-inkFaint">
+                  The member can sign in immediately with these credentials.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowInvite(false)}
                 disabled={sending}
                 aria-label="Close create member dialog"
-                className="w-8 h-8 flex items-center justify-center rounded-[8px] text-inkFaint hover:text-ink hover:bg-paper transition-all"
+                className="flex h-8 w-8 items-center justify-center rounded-control text-inkFaint transition-colors hover:bg-paper hover:text-ink"
               >
-                <X className="w-4 h-4" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -874,7 +719,7 @@ export default function TeamPage() {
                 void handleCreateMember();
               }}
             >
-              <div className="p-6 space-y-4">
+              <div className="space-y-4 p-6">
                 <div>
                   <label className="form-label" htmlFor="team-member-name">Full Name</label>
                   <input
@@ -931,12 +776,7 @@ export default function TeamPage() {
                     value={memberRole}
                     onChange={(event) => {
                       const value = event.target.value;
-
-                      if (
-                        value === "ADMIN" ||
-                        value === "RECRUITER" ||
-                        value === "VIEWER"
-                      ) {
+                      if (value === "ADMIN" || value === "RECRUITER" || value === "VIEWER") {
                         setMemberRole(value);
                       }
                     }}
@@ -961,7 +801,7 @@ export default function TeamPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-line bg-paper/40">
+              <div className="flex items-center justify-end gap-3 border-t border-line bg-paper/40 px-6 py-4">
                 <button
                   type="button"
                   onClick={() => setShowInvite(false)}
@@ -977,12 +817,12 @@ export default function TeamPage() {
                 >
                   {sending ? (
                     <>
-                      <RotateCw className="w-4 h-4 animate-spin" />
+                      <RotateCw className="h-4 w-4 animate-spin" />
                       Creating Account...
                     </>
                   ) : (
                     <>
-                      <UserPlus className="w-4 h-4" />
+                      <UserPlus className="h-4 w-4" />
                       Create Account
                     </>
                   )}
@@ -995,6 +835,3 @@ export default function TeamPage() {
     </div>
   );
 }
-
-
-
