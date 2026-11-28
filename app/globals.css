@@ -584,3 +584,12 @@
     background: #1A1F36;
   }
 }
+/* Temporarily disable dark mode */
+html.dark {
+  color-scheme: light;
+}
+
+html.dark body {
+  background: rgb(247 248 252) !important;
+  color: rgb(20 24 38) !important;
+}
